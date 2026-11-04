@@ -69,7 +69,7 @@ export function Agenda({ call, org, go, params, toast, tick }: S) {
     <Card><div className="mb-3 text-sm font-medium text-gray-900 dark:text-white">Historial</div>
       <Stepper steps={sel.events.map((e: any, i: number) => ({ title: STATUS_LABEL[e.toStatus] ?? e.toStatus, sub: `${new Date(e.at).toLocaleString('es-AR', { timeZone: tz, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}${e.detail ? ' · ' + e.detail : ''}`, state: i === sel.events.length - 1 ? 'current' : 'done' }))} /></Card></>) : (
     <Card className="space-y-3"><div className="text-sm font-medium text-gray-900 dark:text-white">Resumen de {view === 'dia' ? 'hoy' : view === 'semana' ? 'la semana' : 'el mes'}</div>
-      {Object.keys(counts).length ? Object.entries(counts).map(([s, n]) => <div key={s} className="flex items-center justify-between text-sm"><StatusBadge s={s} /><b className="text-gray-900 dark:text-white">{n}</b></div>) : <p className="text-sm text-gray-500">Sin turnos en este período.</p>}
+      {Object.keys(counts).length ? Object.entries(counts as Record<string, number>).map(([s, n]) => <div key={s} className="flex items-center justify-between text-sm"><StatusBadge s={s} /><b className="text-gray-900 dark:text-white">{n}</b></div>) : <p className="text-sm text-gray-500">Sin turnos en este período.</p>}
       <p className="text-xs text-gray-500">Seleccioná un turno de la lista para ver sus datos y opciones.</p></Card>);
 
   // ---- datos de la agenda tipo calendario ----
