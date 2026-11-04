@@ -1,0 +1,319 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url = env("DATABASE_URL")
+}
+
+enum Role {
+  OWNER
+  ADMIN
+  STAFF
+}
+enum ConfirmMode {
+  AUTO
+  MANUAL
+}
+enum ApptStatus {
+  PENDING
+  CONFIRMED
+  REJECTED
+  CANCELLED_CUSTOMER
+  CANCELLED_BUSINESS
+  COMPLETED
+  NO_SHOW
+}
+enum Channel {
+  EMAIL
+  WHATSAPP
+}
+enum JobStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+model Organization {
+  id String @id @default(uuid())
+  name String
+  slug String @unique
+  description String?
+  timezone String @default("America/Argentina/Buenos_Aires")
+  confirmMode ConfirmMode @default(MANUAL)
+  holdMinutes Int @default(120)
+  // vencimiento de reservas pendientes
+  minNoticeMinutes Int @default(60)
+  reminderHours Int[] @default([24, 2])
+  notifyEmail Boolean @default(true)
+  notifyWhatsapp Boolean @default(false)
+  plan String @default("FREE")
+  suspended Boolean @default(false)
+  logoUrl String?
+  coverUrls String[] @default([])
+  reelUrls String[] @default([])
+  contactPhone String?
+  address String?
+  instagramUrl String?
+  websiteUrl String?
+  googleMapsUrl String?
+  googlePlaceId String?
+  reviews Json?
+  createdAt DateTime @default(now())
+  memberships Membership[]
+  branches Branch[]
+  professionals Professional[]
+  services Service[]
+  hours BusinessHour[]
+  exceptions AvailabilityException[]
+  customers Customer[]
+  appointments Appointment[]
+  jobs NotificationJob[]
+  waitlist WaitlistEntry[]
+  integrations Integration[]
+  payments Payment[]
+  subscription Subscription?
+  audit AuditLog[]
+}
+model User {
+  id String @id @default(uuid())
+  email String @unique
+  passwordHash String
+  emailVerified Boolean @default(false)
+  isPlatformAdmin Boolean @default(false)
+  active Boolean @default(true)
+  failedLogins Int @default(0)
+  googleId String? @unique
+  tokens AuthToken[]
+  lockedUntil DateTime?
+  createdAt DateTime @default(now())
+  memberships Membership[]
+}
+model Membership {
+  id String @id @default(uuid())
+  userId String
+  organizationId String
+  role Role
+  user User @relation(fields: [userId], references: [id])
+  organization Organization @relation(fields: [organizationId], references: [id])
+  @@unique([userId, organizationId])
+}
+model Branch {
+  id String @id @default(uuid())
+  organizationId String
+  name String
+  address String?
+  organization Organization @relation(fields: [organizationId], references: [id])
+  professionals Professional[]
+  @@index([organizationId])
+}
+model Professional {
+  id String @id @default(uuid())
+  organizationId String
+  branchId String?
+  name String
+  photoUrl String?
+  active Boolean @default(true)
+  organization Organization @relation(fields: [organizationId], references: [id])
+  branch Branch? @relation(fields: [branchId], references: [id])
+  services ProfessionalService[]
+  hours BusinessHour[]
+  exceptions AvailabilityException[]
+  appointments Appointment[]
+  @@index([organizationId])
+}
+model Service {
+  id String @id @default(uuid())
+  organizationId String
+  name String
+  durationMin Int
+  bufferMin Int @default(0)
+  priceCents Int?
+  depositCents Int?
+  active Boolean @default(true)
+  organization Organization @relation(fields: [organizationId], references: [id])
+  professionals ProfessionalService[]
+  appointments Appointment[]
+  @@index([organizationId])
+}
+model ProfessionalService {
+  professionalId String
+  serviceId String
+  professional Professional @relation(fields: [professionalId], references: [id])
+  service Service @relation(fields: [serviceId], references: [id])
+  @@id([professionalId, serviceId])
+}
+model BusinessHour {
+  // horario semanal; professionalId null = horario general del negocio
+  id String @id @default(uuid())
+  organizationId String
+  professionalId String?
+  weekday Int
+  startMin Int
+  endMin Int
+  // 0=domingo; minutos desde 00:00 locales
+  organization Organization @relation(fields: [organizationId], references: [id])
+  professional Professional? @relation(fields: [professionalId], references: [id])
+  @@index([organizationId, professionalId])
+}
+model AvailabilityException {
+  // feriados, vacaciones, pausas, bloqueos manuales
+  id String @id @default(uuid())
+  organizationId String
+  professionalId String?
+  startsAt DateTime
+  endsAt DateTime
+  reason String?
+  organization Organization @relation(fields: [organizationId], references: [id])
+  professional Professional? @relation(fields: [professionalId], references: [id])
+  @@index([organizationId, startsAt])
+}
+model Customer {
+  id String @id @default(uuid())
+  organizationId String
+  name String
+  phone String
+  email String?
+  consentWhatsapp Boolean @default(false)
+  consentEmail Boolean @default(true)
+  noShows Int @default(0)
+  createdAt DateTime @default(now())
+  organization Organization @relation(fields: [organizationId], references: [id])
+  appointments Appointment[]
+  @@unique([organizationId, phone])
+}
+model Appointment {
+  id String @id @default(uuid())
+  organizationId String
+  branchId String?
+  customerId String
+  professionalId String
+  serviceId String
+  startsAt DateTime
+  endsAt DateTime
+  // instantes UTC; se muestran en la zona del negocio
+  status ApptStatus
+  confirmationMode ConfirmMode
+  serviceName String
+  durationMin Int
+  priceCents Int?
+  // copia histórica
+  customerNotes String?
+  cancellationReason String?
+  manageTokenHash String @unique
+  // sha256 del token enviado al cliente
+  holdExpiresAt DateTime?
+  googleEventId String?
+  createdBy String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  organization Organization @relation(fields: [organizationId], references: [id])
+  customer Customer @relation(fields: [customerId], references: [id])
+  professional Professional @relation(fields: [professionalId], references: [id])
+  service Service @relation(fields: [serviceId], references: [id])
+  events AppointmentEvent[]
+  jobs NotificationJob[]
+  @@index([organizationId, startsAt])
+  @@index([professionalId, startsAt])
+// Anti doble reserva: restricción EXCLUDE en la migración 0001 (Prisma no la expresa).
+}
+model AppointmentEvent {
+  id String @id @default(uuid())
+  appointmentId String
+  actor String
+  fromStatus ApptStatus?
+  toStatus ApptStatus
+  detail String?
+  at DateTime @default(now())
+  appointment Appointment @relation(fields: [appointmentId], references: [id])
+  @@index([appointmentId])
+}
+model NotificationJob {
+  // tabla outbox
+  id String @id @default(uuid())
+  organizationId String
+  appointmentId String?
+  channel Channel
+  event String
+  recipient String
+  payload Json
+  idempotencyKey String @unique
+  status JobStatus @default(PENDING)
+  attempts Int @default(0)
+  lastError String?
+  runAt DateTime @default(now())
+  sentAt DateTime?
+  createdAt DateTime @default(now())
+  organization Organization @relation(fields: [organizationId], references: [id])
+  appointment Appointment? @relation(fields: [appointmentId], references: [id])
+  @@index([status, runAt])
+}
+model WaitlistEntry {
+  id String @id @default(uuid())
+  organizationId String
+  serviceId String
+  professionalId String?
+  date DateTime @db.Date
+  name String
+  phone String
+  notifiedAt DateTime?
+  createdAt DateTime @default(now())
+  organization Organization @relation(fields: [organizationId], references: [id])
+  @@index([organizationId, date])
+}
+model Integration {
+  id String @id @default(uuid())
+  organizationId String
+  kind String
+  status String @default("DISABLED")
+  config Json?
+  // tokens cifrados antes de guardar; nunca en logs
+  organization Organization @relation(fields: [organizationId], references: [id])
+  @@unique([organizationId, kind])
+}
+model Payment {
+  id String @id @default(uuid())
+  organizationId String
+  appointmentId String?
+  provider String
+  externalId String? @unique
+  amountCents Int
+  status String
+  createdAt DateTime @default(now())
+  organization Organization @relation(fields: [organizationId], references: [id])
+  @@index([organizationId])
+}
+model Subscription {
+  id String @id @default(uuid())
+  organizationId String @unique
+  plan String
+  status String
+  externalId String?
+  currentPeriodEnd DateTime?
+  organization Organization @relation(fields: [organizationId], references: [id])
+}
+model AuditLog {
+  id String @id @default(uuid())
+  organizationId String?
+  userId String?
+  action String
+  entity String?
+  entityId String?
+  meta Json?
+  at DateTime @default(now())
+  organization Organization? @relation(fields: [organizationId], references: [id])
+  @@index([organizationId, at])
+}
+
+model AuthToken {
+  // recuperación de contraseña y verificación de correo (solo se guarda el hash)
+  id String @id @default(uuid())
+  userId String
+  kind String
+  tokenHash String @unique
+  expiresAt DateTime
+  usedAt DateTime?
+  user User @relation(fields: [userId], references: [id])
+  @@index([userId, kind])
+}
+

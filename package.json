@@ -1,0 +1,5 @@
+{ "name": "turnos-platform", "private": true, "workspaces": ["apps/*"],
+  "scripts": { "dev:api": "npm -w apps/api run start:dev", "dev:web": "npm -w apps/web run dev",
+    "db:migrate": "prisma migrate deploy --schema prisma/schema.prisma", "db:generate": "prisma generate --schema prisma/schema.prisma",
+    "test": "npm -w apps/api test" },
+  "devDependencies": { "prisma": "^5.20.0" } }
