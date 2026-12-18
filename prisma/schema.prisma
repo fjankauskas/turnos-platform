@@ -74,6 +74,8 @@ model Organization {
   payments Payment[]
   subscription Subscription?
   audit AuditLog[]
+  ecoCodes EcoLinkCode[]
+  ecoConnections EcoConnection[]
 }
 model User {
   id String @id @default(uuid())
@@ -213,6 +215,7 @@ model Appointment {
   service Service @relation(fields: [serviceId], references: [id])
   events AppointmentEvent[]
   jobs NotificationJob[]
+  ecoBooking EcoBooking?
   @@index([organizationId, startsAt])
   @@index([professionalId, startsAt])
 // Anti doble reserva: restricción EXCLUDE en la migración 0001 (Prisma no la expresa).
@@ -317,3 +320,51 @@ model AuthToken {
   @@index([userId, kind])
 }
 
+// ——— Ecosistema: otras apps que usan esta agenda por API (por ejemplo, la App Hospital) ———
+model EcoLinkCode {
+  // código de un solo uso para conectar; se guarda sólo el hash
+  id String @id @default(uuid())
+  organizationId String
+  codeHash String @unique
+  createdBy String
+  expiresAt DateTime
+  usedAt DateTime?
+  createdAt DateTime @default(now())
+  organization Organization @relation(fields: [organizationId], references: [id])
+  @@index([organizationId])
+}
+model EcoConnection {
+  id String @id @default(uuid())
+  organizationId String
+  partner String
+  partnerOrgId String
+  partnerOrgName String
+  keyHash String @unique
+  signingSecret String
+  // cifrado con ENCRYPTION_KEY
+  callbackUrl String
+  status String @default("ACTIVE")
+  createdBy String
+  lastSeenAt DateTime?
+  touchedAt DateTime @default(now())
+  // último cambio de agenda que le interesa a la otra app
+  pingedAt DateTime?
+  pingAttempts Int @default(0)
+  nextPingAt DateTime @default(now())
+  lastError String?
+  revokedAt DateTime?
+  createdAt DateTime @default(now())
+  organization Organization @relation(fields: [organizationId], references: [id])
+  @@index([organizationId, status])
+}
+model EcoBooking {
+  // evita turnos repetidos cuando la otra app reintenta un pedido
+  connectionId String
+  idempotencyKey String
+  requestHash String
+  // vacío = pedido anulado antes de llegar: si aparece después, no se reserva
+  appointmentId String? @unique
+  createdAt DateTime @default(now())
+  appointment Appointment? @relation(fields: [appointmentId], references: [id])
+  @@id([connectionId, idempotencyKey])
+}

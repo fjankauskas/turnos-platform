@@ -17,3 +17,6 @@ Reservas públicas, panel completo (agenda día/semana/mes, servicios, equipo, h
 
 ## Estado real de este entregable
 Ver `docs/limitations.md`. **El código no fue compilado ni ejecutado** al generarlo (sin red para instalar dependencias): hay que correr `npm install`, `npm test` y las pruebas de `docs/test-plan.md` antes de usarlo.
+
+## Ecosistema
+Otras apps pueden usar esta agenda por API: ver `docs/ecosistema.md`.

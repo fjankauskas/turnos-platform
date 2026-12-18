@@ -21,6 +21,8 @@ export default function Admin() {
   const [org, setOrg] = useState<any>(); const [section, setSection] = useState('agenda'); const [params, setParams] = useState<any>(); const [pending, setPending] = useState(0); const [tick, setTick] = useState(0);
   const [msg, setMsg] = useState<{ t: string; ok: boolean } | null>(null);
   useEffect(() => { const t = sessionStorage.getItem('t'), o = sessionStorage.getItem('o'); setAuth(t && o ? { token: t, orgId: o } : null); }, []);
+  // Otra app del ecosistema puede abrir una sección puntual: /admin?seccion=servicios
+  useEffect(() => { const s = new URLSearchParams(location.search).get('seccion'); if (s && ['agenda', 'clientes', 'servicios', 'disponibilidad', 'ajustes', 'resumen'].includes(s)) setSection(s); }, []);
   const call = useCallback(<T,>(path: string, init: RequestInit = {}) => api<T>(`/orgs/${auth!.orgId}${path}`, { ...init, token: auth!.token }), [auth]);
   const reloadOrg = useCallback(() => { if (auth) call<any>('').then(setOrg).catch(() => { sessionStorage.clear(); setAuth(null); }); }, [auth, call]);
   useEffect(reloadOrg, [reloadOrg]);

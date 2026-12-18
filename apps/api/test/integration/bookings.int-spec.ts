@@ -24,7 +24,9 @@ const firstSlot = async (b: { slug: string; serviceId: string }) =>
 const book = (b: any, startsAt: string, i = 0) => request(app.getHttpServer()).post(`/public/${b.slug}/appointments`).send({ serviceId: b.serviceId, startsAt, name: 'Cliente ' + i, phone: '115555' + String(1000 + i) });
 
 beforeAll(async () => {
-  const m = await Test.createTestingModule({ imports: [AppModule] }).overrideGuard(ThrottlerGuard).useValue({ canActivate: () => true }).compile();
+  // El límite de pedidos se registra como APP_GUARD, que overrideGuard no reemplaza: sin esto las pruebas reciben 429.
+  jest.spyOn(ThrottlerGuard.prototype, 'canActivate').mockResolvedValue(true);
+  const m = await Test.createTestingModule({ imports: [AppModule] }).compile();
   app = m.createNestApplication(); app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true })); await app.init(); db = app.get(PrismaService);
 });
 afterAll(() => app.close());

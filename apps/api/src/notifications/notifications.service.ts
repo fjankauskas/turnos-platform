@@ -22,9 +22,11 @@ export class NotificationsService {
     const body = `Hola ${cust.name}, ${TEXT[event] ?? 'novedades de tu turno'} ${org.name}: ${appt.serviceName}, ${when}. Gestioná tu turno: ${link}`;
     const rows: Prisma.NotificationJobCreateManyInput[] = [];
     const base = { organizationId: org.id, appointmentId: appt.id, event };
-    if (org.notifyEmail && cust.email && cust.consentEmail)
+    // Si el turno se tomó en otra app del ecosistema, los avisos al cliente los manda esa app: así no recibe dos veces lo mismo.
+    const elsewhere = appt.createdBy.startsWith('eco:');
+    if (!elsewhere && org.notifyEmail && cust.email && cust.consentEmail)
       rows.push({ ...base, channel: 'EMAIL', recipient: cust.email, payload: { subject: `Tu turno en ${org.name}`, text: body }, idempotencyKey: `${appt.id}:${event}:EMAIL:${extra}` });
-    if (org.notifyWhatsapp && planOf(org.plan).whatsapp && cust.consentWhatsapp)
+    if (!elsewhere && org.notifyWhatsapp && planOf(org.plan).whatsapp && cust.consentWhatsapp)
       rows.push({ ...base, channel: 'WHATSAPP', recipient: cust.phone, payload: { vars: [cust.name, appt.serviceName, when, link], text: body }, idempotencyKey: `${appt.id}:${event}:WHATSAPP:${extra}` });
     if (event === 'new_request' && ownerEmail) // aviso interno al propietario
       rows.push({ ...base, channel: 'EMAIL', recipient: ownerEmail, payload: { subject: 'Nueva solicitud de turno', text: `${cust.name} solicitó ${appt.serviceName} el ${when}. Revisala en tu panel.` }, idempotencyKey: `${appt.id}:${event}:OWNER:${extra}` });

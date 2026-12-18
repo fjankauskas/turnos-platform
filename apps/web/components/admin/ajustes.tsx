@@ -6,6 +6,7 @@ import { Btn, Card, Field, inputCls, SectionTitle } from '@/lib/ui';
 import { S } from './types';
 import { PerfilPublico } from './perfil';
 import { Avisos } from './avisos';
+import { Ecosistema } from './ecosistema';
 
 export function Ajustes(props: S) {
   const { call, org, toast, reloadOrg } = props;
@@ -21,6 +22,7 @@ export function Ajustes(props: S) {
       <div className="flex gap-2"><input readOnly className={inputCls} value={url} /><Btn ghost onClick={() => { navigator.clipboard?.writeText(url); toast('Enlace copiado'); }}><Copy size={15} />Copiar</Btn></div></Card>
     <PerfilPublico {...props} />
     <Avisos {...props} />
+    <Ecosistema {...props} />
     <Card className="space-y-4"><h3 className="font-semibold text-gray-900 dark:text-white">Reservas</h3>
       <Field label="Descripción del negocio"><input className={inputCls} maxLength={200} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field>
       <Field label="Confirmación de turnos"><select className={inputCls} value={f.confirmMode} onChange={(e) => setF({ ...f, confirmMode: e.target.value })}><option value="MANUAL">El negocio aprueba cada solicitud</option><option value="AUTO">Automática al reservar</option></select></Field>

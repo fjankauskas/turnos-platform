@@ -16,7 +16,9 @@ const ALLOWED: Record<string, ApptStatus[]> = {
 const EVENT: Partial<Record<ApptStatus, string>> = { CONFIRMED: 'confirmed', REJECTED: 'rejected', CANCELLED_BUSINESS: 'cancelled', CANCELLED_CUSTOMER: 'cancelled' };
 const isOverlap = (e: any) => e?.code === '23P01' || String(e?.message).includes('appt_no_overlap');
 
-export interface BookInput { serviceId: string; professionalId?: string; startsAt: string; name: string; phone: string; email?: string; notes?: string; consentWhatsapp?: boolean }
+export interface BookInput { serviceId: string; professionalId?: string; startsAt: string; name: string; phone: string; email?: string; notes?: string; consentWhatsapp?: boolean;
+  /** Reserva que llega de otra app del ecosistema: no cambia los datos de un cliente que ya existe con ese teléfono y guarda el pedido para no repetirlo. */
+  eco?: { connectionId: string; idempotencyKey: string; requestHash: string } }
 
 @Injectable()
 export class AppointmentsService {
@@ -42,7 +44,7 @@ export class AppointmentsService {
       res = await this.db.$transaction(async (tx) => {
         const customer = await tx.customer.upsert({
           where: { organizationId_phone: { organizationId: org.id, phone: i.phone } },
-          update: { name: i.name, email: i.email ?? undefined, consentWhatsapp: i.consentWhatsapp ?? undefined },
+          update: i.eco ? {} : { name: i.name, email: i.email ?? undefined, consentWhatsapp: i.consentWhatsapp ?? undefined },
           create: { organizationId: org.id, name: i.name, phone: i.phone, email: i.email, consentWhatsapp: !!i.consentWhatsapp } });
         const id = randomUUID();
         const appt = await tx.appointment.create({ data: {
@@ -51,6 +53,7 @@ export class AppointmentsService {
           priceCents: svc.priceCents, customerNotes: i.notes, createdBy: actor, manageTokenHash: hashToken(manageToken(id)),
           holdExpiresAt: status === 'PENDING' ? new Date(Date.now() + (needsDeposit ? 30 : org.holdMinutes) * 60_000) : null } });
         await tx.appointmentEvent.create({ data: { appointmentId: id, actor, toStatus: status } });
+        if (i.eco) await tx.ecoBooking.create({ data: { ...i.eco, appointmentId: id } });
         await this.notif.enqueue(tx, org, appt, customer, status === 'CONFIRMED' ? 'confirmed' : 'new_request', '', owner?.user.email);
         return { id, status, manageToken: manageToken(id) };
       });
